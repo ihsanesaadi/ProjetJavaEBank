@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: ebank-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ihsane@@2003@@
+      MYSQL_DATABASE: ebank_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - ebank-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Spring Boot Backend
+  backend:
+    build:
+      context: ./ebank-backend
+      dockerfile: Dockerfile
+    container_name: ebank-backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ebank_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ihsane@@2003@@
+    ports:
+      - "8081:8081"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - ebank-network
+    restart: unless-stopped
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./ebank-frontend
+      dockerfile: Dockerfile
+    container_name: ebank-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - ebank-network
+    restart: unless-stopped
+
+networks:
+  ebank-network:
+    driver: bridge
+
+volumes:
+  mysql-data:
+    driver: local
